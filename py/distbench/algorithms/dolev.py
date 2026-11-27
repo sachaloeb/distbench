@@ -19,14 +19,15 @@ Key design decisions:
     propagated unchanged.  It is used ONLY for latency metrics, never for
     protocol decisions.  A Byzantine node can forge this field; latency numbers
     involving Byzantine senders should be treated as untrusted.
-  - MD.4 is applied only after the receiver has itself delivered.  This is a
-    deliberate deviation from the paper's pseudocode (where MD.4 applies on
-    receipt of an empty pathset regardless of own delivery status).  The reason
-    is that in an asynchronous transport the empty-path notification and the
-    relay messages can arrive in any order; applying MD.4 before own delivery
-    could discard paths that are still needed to reach f+1 disjoint paths.
-    After own delivery, paths are no longer needed for the threshold check,
-    so discarding them is safe.
+  - MD.4 follows the paper (Bonomi et al. 2019, Modification 4): once a node
+    receives the content with an empty path from neighbour q, it ignores all
+    further paths containing q, whether or not it has delivered yet.  This is
+    safe because the empty-path message is itself stored as the path
+    (source, q), following the normal receive rule of appending the sender.
+    The node therefore already holds a path through q, and at most one of
+    the f+1 disjoint paths can pass through q, so later paths through q add
+    nothing.  A Byzantine q can forge such a notice, but the resulting path
+    contains q, so it counts as at most one path, as with any forged path.
 """
 
 import asyncio
@@ -416,6 +417,11 @@ class Dolev(Algorithm):
         """Process an MD.2 empty-path notification: src has already delivered key."""
         # MD.4: record that src has delivered; future paths through src are ignorable.
         self._delivered_neighbors[key].add(str(src))
+        # Paper: the empty-path message carries the content, so it counts as
+        # receiving the content via src. Store it as the path (sender, src).
+        await self._handle_relay_message(
+            src, msg, key, (msg.sender, str(src)), is_notice=True
+        )
 
         # Record broadcast_time if we haven't seen it yet (from the notification).
         if key not in self._broadcast_time:
@@ -434,6 +440,7 @@ class Dolev(Algorithm):
         msg: DolevMessage,
         key: MsgKey,
         full_path: tuple[str, ...],
+        is_notice: bool = False,
     ) -> None:
         """Process a regular (possibly first-hop) Dolev message."""
         now = time.time()
@@ -442,13 +449,11 @@ class Dolev(Algorithm):
         if key not in self._broadcast_time:
             self._broadcast_time[key] = msg.broadcast_time
 
-        # --- MD.4: ignore paths through a neighbour known to have delivered,
-        #           but ONLY after we ourselves have already delivered.
-        #           Before delivery we still need every path to build up
-        #           the required f+1 disjoint paths; applying MD.4 too early
-        #           can cause a race with the empty-path relay (MD.2) and
-        #           inadvertently block paths we still need. ---
-        if self._use_md4 and key in self._delivered:
+        # --- MD.4: ignore paths through a neighbour known to have delivered.
+        #     The neighbour's empty-path notice was already stored as the path
+        #     (source, neighbour), so later paths through it are redundant.
+        #     The notice's own path is exempt (is_notice=True). ---
+        if self._use_md4 and not is_notice:
             path_nodes = set(full_path)
             if path_nodes & self._delivered_neighbors[key]:
                 logger.debug(f"MD.4 drop (post-delivery): path {full_path} through delivered neighbours")
