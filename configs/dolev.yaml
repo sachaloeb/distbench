@@ -1,46 +1,66 @@
-# Figure 1 of the assignment: N=10, connectivity 3, f=1
+# Dolev's Reliable Communication algorithm configuration
+#
+# 10-node network, 3-connected (k = 2f+1 = 3 for f = 1).
+# Topology: ring p0-p1-...-p9-p0 plus chords every 5 hops,
+#           giving each node exactly 3 neighbours.
+#
+# Run (offline):
+#   cd py && python -m distbench -c ../configs/dolev.yaml -a dolev -t 15 -vv
+#
+# Run (Docker):
+#   python py/dockerize.py -c configs/dolev.yaml -a dolev -t 20 -vv
+#   sudo docker compose up --build
+
 _defaults: &defaults
   f: 1
-  run_time: 5.0
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: "passive"
+  byzantine_target: ""
+  delay_min: 0.0
+  delay_max: 0.3
 
-p0:
+# 3-regular graph: each node i connects to (i-1)%10, (i+1)%10, (i+5)%10
+node0:
   <<: *defaults
-  neighbours: [p1, p7, p9]
-  is_sender: true
-  content: "hello"
+  neighbours: [node1, node9, node5]
+  broadcaster: true
+  messages: ["Hello from node0"]
 
-p1:
+node1:
   <<: *defaults
-  neighbours: [p0, p4, p5]
+  neighbours: [node0, node2, node6]
 
-p2:
+node2:
   <<: *defaults
-  neighbours: [p3, p7, p9]
+  neighbours: [node1, node3, node7]
 
-p3:
+node3:
   <<: *defaults
-  neighbours: [p2, p6, p7]
+  neighbours: [node2, node4, node8]
 
-p4:
+node4:
   <<: *defaults
-  neighbours: [p1, p5, p8]
+  neighbours: [node3, node5, node9]
 
-p5:
+node5:
   <<: *defaults
-  neighbours: [p1, p4, p6]
+  neighbours: [node4, node6, node0]
 
-p6:
+node6:
   <<: *defaults
-  neighbours: [p3, p5, p8]
+  neighbours: [node5, node7, node1]
 
-p7:
+node7:
   <<: *defaults
-  neighbours: [p0, p2, p3]
+  neighbours: [node6, node8, node2]
 
-p8:
+node8:
   <<: *defaults
-  neighbours: [p4, p6, p9]
+  neighbours: [node7, node9, node3]
 
-p9:
+node9:
   <<: *defaults
-  neighbours: [p0, p2, p8]
+  neighbours: [node8, node0, node4]
