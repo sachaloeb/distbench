@@ -6,6 +6,7 @@ Scenario integration tests that run the actual distbench framework and parse rep
 
 import asyncio
 import json
+import os
 import random
 import re
 import subprocess
@@ -42,6 +43,9 @@ def run_scenario(config_name: str, timeout: int = 15, runs: int = 1) -> list[dic
             ],
             capture_output=True,
             text=True,
+        encoding="utf-8",
+        errors="replace",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
             cwd=str(CONFIGS_DIR.parent),
             timeout=timeout + 10,
         )

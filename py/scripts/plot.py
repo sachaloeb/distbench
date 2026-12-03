@@ -3,7 +3,8 @@
 
 Reads CSVs from results/sweeps/ and produces 7 PDF figures in figures/:
   - vs_n_latency.pdf, vs_n_messages.pdf
-  - vs_byz_latency.pdf, vs_byz_messages.pdf
+  - vs_byz_latency.pdf, vs_byz_messages.pdf, vs_byz_delivery.pdf
+    (b > f is shaded as "beyond f": the RC guarantee ends at b = f)
   - vs_conn_latency.pdf, vs_conn_messages.pdf
   - opt_messages.pdf (combined summary)
 """
@@ -43,9 +44,18 @@ def setup_style():
 
 
 def plot_family(df: pd.DataFrame, x_col: str, x_label: str,
-                y_col: str, y_label: str, title: str, out_path: Path):
-    """Plot one metric vs one parameter, with base and optimized lines."""
+                y_col: str, y_label: str, title: str, out_path: Path,
+                beyond_f: int | None = None, ylim: tuple[float, float] | None = None):
+    """Plot one metric vs one parameter, with base and optimized lines.
+
+    beyond_f: if given, shade x > beyond_f as "beyond f" (outside the guarantee).
+    """
     fig, ax = plt.subplots()
+
+    if beyond_f is not None and df[x_col].max() > beyond_f:
+        ax.axvspan(beyond_f + 0.5, df[x_col].max() + 0.5, color="0.5", alpha=0.12,
+                   linewidth=0, label=f"beyond $f$ ($b > f = {beyond_f}$)")
+        ax.set_xlim(df[x_col].min() - 0.3, df[x_col].max() + 0.3)
 
     for variant in ["base", "optimized"]:
         sub = df[df["variant"] == variant]
@@ -67,12 +77,16 @@ def plot_family(df: pd.DataFrame, x_col: str, x_label: str,
     ax.set_xlabel(x_label)
     ax.set_ylabel(y_label)
     ax.set_title(title)
+    if ylim is not None:
+        ax.set_ylim(*ylim)
+    if beyond_f is not None:
+        ax.set_xticks(sorted(df[x_col].unique()))
     ax.legend()
     ax.grid(True, alpha=0.3)
 
     fig.savefig(out_path, format="pdf")
     plt.close(fig)
-    print(f"  → {out_path}")
+    print(f"  -> {out_path}")
 
 
 def plot_vs_n(results_dir: Path, figures_dir: Path):
@@ -101,16 +115,25 @@ def plot_vs_byz(results_dir: Path, figures_dir: Path):
         return
 
     df = pd.read_csv(csv_path)
+    f = int(df["f"].max())
+    # Fraction of correct nodes (N - b) that delivered. Latency only averages
+    # nodes that delivered, so read it together with this plot when b > f.
+    df["delivery_ratio"] = df["total_delivered"] / (df["N"] - df["b"])
 
     plot_family(df, "b", "Number of Byzantine nodes $b$",
-                "avg_latency", "Latency [s]",
+                "avg_latency", "Latency [s] (delivering nodes only)",
                 "Delivery latency vs. Byzantine node count",
-                figures_dir / "vs_byz_latency.pdf")
+                figures_dir / "vs_byz_latency.pdf", beyond_f=f)
 
     plot_family(df, "b", "Number of Byzantine nodes $b$",
                 "total_messages", "Messages sent",
                 "Message complexity vs. Byzantine node count",
-                figures_dir / "vs_byz_messages.pdf")
+                figures_dir / "vs_byz_messages.pdf", beyond_f=f)
+
+    plot_family(df, "b", "Number of Byzantine nodes $b$",
+                "delivery_ratio", "Fraction of correct nodes that delivered",
+                "Delivery vs. Byzantine node count",
+                figures_dir / "vs_byz_delivery.pdf", beyond_f=f, ylim=(0, 1.05))
 
 
 def plot_vs_conn(results_dir: Path, figures_dir: Path):
@@ -176,7 +199,7 @@ def plot_opt_summary(results_dir: Path, figures_dir: Path):
 
     fig.savefig(figures_dir / "opt_messages.pdf", format="pdf")
     plt.close(fig)
-    print(f"  → {figures_dir / 'opt_messages.pdf'}")
+    print(f"  -> {figures_dir / 'opt_messages.pdf'}")
 
 
 def main():

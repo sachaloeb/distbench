@@ -133,7 +133,8 @@ def main():
 
     f = args.fault_bound
     gen_vs_n(args.out, f=f, ns=[6, 8, 10, 15, 20, 30])
-    gen_vs_byz(args.out, n=10, f=2, bs=[0, 1, 2])
+    # b = 3, 4 are "beyond f": the guarantee ends at b = f, so non-delivery there is expected.
+    gen_vs_byz(args.out, n=10, f=2, bs=[0, 1, 2, 3, 4])
     gen_vs_conn(args.out, n=10, f=f, ks=[3, 4, 5, 6, 7, 8])
 
     print(f"\nAll configs written to {args.out}")

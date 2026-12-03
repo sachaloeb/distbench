@@ -7,6 +7,7 @@ distbench, parses per-node reports, and writes summary CSVs to results/sweeps/.
 
 import argparse
 import csv
+import os
 import re
 import subprocess
 import sys
@@ -38,6 +39,9 @@ def run_config(config_path: Path, timeout: int = 30) -> dict:
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         cwd=str(PY_DIR),
         timeout=timeout + 15,
     )
@@ -132,6 +136,9 @@ def run_sweep_family(family: str, configs: list[Path], runs: int, timeout: int, 
             for run_idx in range(runs):
                 try:
                     metrics = run_config(config_path, timeout=timeout)
+                    if metrics["num_reports"] == 0:
+                        # Output could not be parsed: stop instead of writing an empty sweep.
+                        sys.exit(f"{label} run {run_idx}: no node reports parsed; aborting")
                     row = {**params, "run": run_idx, **metrics}
                     # Fill missing params with defaults
                     row.setdefault("N", 10)
@@ -147,7 +154,7 @@ def run_sweep_family(family: str, configs: list[Path], runs: int, timeout: int, 
 
             print("done")
 
-    print(f"  → {csv_path}")
+    print(f"  -> {csv_path}")
 
 
 def main():
