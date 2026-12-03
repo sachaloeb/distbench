@@ -29,7 +29,8 @@ def run_config(config_path: Path, timeout: int = 30) -> dict:
         rel_config = config_path
     result = subprocess.run(
         [
-            str(PY_DIR / ".venv" / "bin" / "distbench"),
+            #str(PY_DIR / ".venv" / "bin" / "distbench"),
+            str(PY_DIR / ".venv" / ("Scripts" if sys.platform == "win32" else "bin") / "distbench"),
             "-c", str(rel_config),
             "-a", "dolev",
             "-t", str(timeout),

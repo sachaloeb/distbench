@@ -88,8 +88,13 @@ class Dolev(Algorithm):
     #   passive:     drop all received messages silently (models a crash-like node)
     #   impersonate: send a fake message claiming to be another node (tests RC-Integrity)
     #   partial:     broadcast to only half of neighbors (tests no-totality)
+    #   forge_path:  send content `byzantine_content` with the same sender and
+    #                msg_id as a real broadcast by `byzantine_target`, with the
+    #                forged path [target] (tests strong RC-Integrity)
     byzantine_mode: str = config_field(default="passive")
     byzantine_target: str = config_field(default="")          # node to impersonate
+    byzantine_msg_id: int = config_field(default=0)           # forge_path: msg_id to forge
+    byzantine_content: str = config_field(default="FAKE")     # forge_path: forged content
     delay_min: float = config_field(default=0.0)              # min send delay (seconds)
     delay_max: float = config_field(default=0.5)              # max send delay (seconds)
     # Per-modification flags (default to the value of `optimized`).
@@ -203,6 +208,8 @@ class Dolev(Algorithm):
             "messages_sent": str(self._messages_sent),
             "avg_latency_s": f"{avg_latency_s:.6f}",
             "deliveries": str([f"{k[0]}:{k[1]}" for k in sorted(self._delivered)]),
+            # Full (sender, msg_id, content) so tests can assert on the content.
+            "delivered_contents": str(sorted(self._delivered)),
             "latencies": str(per_msg),
         }
 
@@ -235,6 +242,33 @@ class Dolev(Algorithm):
                     await peer.dolev_message(fake)
                 except Exception as e:
                     logger.error(f"[BYZANTINE] Send error to {peer_id}: {e}")
+
+        elif self.byzantine_mode == "forge_path" and self.byzantine_target:
+            # Forge a message with the same (sender, msg_id) as the target's real
+            # broadcast but different content, and claim it came via the target.
+            # Receivers append the real link sender (this node), so every copy
+            # of the forgery carries a path through this node: at most one of
+            # the f+1 disjoint paths, never enough to deliver.
+            # Sent twice, so it arrives both before and after the real message.
+            for wait in (0.0, random.uniform(0.5, 1.0)):
+                await asyncio.sleep(wait)
+                fake = DolevMessage(
+                    sender=self.byzantine_target,
+                    msg_id=self.byzantine_msg_id,
+                    content=self.byzantine_content,
+                    path=[self.byzantine_target],
+                    broadcast_time=time.time(),
+                )
+                logger.warning(
+                    f"[BYZANTINE] Forging path [{self.byzantine_target}] for "
+                    f"msg_id={self.byzantine_msg_id} content='{self.byzantine_content}' "
+                    f"to {len(self.peers)} neighbors"
+                )
+                for peer_id, peer in self.peers.items():
+                    try:
+                        await peer.dolev_message(fake)
+                    except Exception as e:
+                        logger.error(f"[BYZANTINE] Send error to {peer_id}: {e}")
 
         elif self.byzantine_mode == "partial":
             if not self.messages:

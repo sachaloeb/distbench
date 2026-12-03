@@ -61,28 +61,49 @@ def main() -> None:
             with open(path, "w") as fh_cfg:
                 yaml.dump(cfg, fh_cfg, default_flow_style=False, sort_keys=False)
 
-            msgs = []
+            msgs, ok, failed = [], 0, 0
             print(f"  {name} ({args.runs} runs)...", end=" ", flush=True)
             for run_idx in range(args.runs):
                 try:
                     m = run_config(path, timeout=args.timeout)
                 except subprocess.TimeoutExpired:
                     print(f"TIMEOUT (run {run_idx})", end=" ")
+                    failed += 1
+                    continue
+                if m["num_reports"] != args.n:
+                    # A crashed run would silently count as "fewer messages".
+                    print(f"[run {run_idx}: {m['num_reports']}/{args.n} reports, skipped]", end=" ")
+                    failed += 1
                     continue
                 writer.writerow({"variant": name, "run": run_idx, **m})
                 msgs.append(m["total_messages"])
                 # Every correct node should deliver exactly once.
-                if m["total_delivered"] != m["correct_nodes"]:
+                if m["total_delivered"] == m["correct_nodes"]:
+                    ok += 1
+                else:
                     print(f"[run {run_idx}: only {m['total_delivered']}/"
                           f"{m['correct_nodes']} delivered]", end=" ")
-            summary[name] = msgs
+            summary[name] = (msgs, ok, failed)
             print("done")
 
-    print(f"\n{'variant':10s} {'mean msgs':>10s}  runs")
-    for name, msgs in summary.items():
-        mean = statistics.mean(msgs) if msgs else float("nan")
-        print(f"{name:10s} {mean:10.0f}  {msgs}")
-    print(f"\n→ {csv_path}")
+    base = statistics.mean(summary["all_on"][0]) if summary["all_on"][0] else float("nan")
+    sum_path = out_dir / "ablation_summary.csv"
+    with open(sum_path, "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["variant", "runs", "mean_msgs", "sd_msgs", "min", "max",
+                    "vs_all_on_pct", "runs_all_delivered", "failed_runs"])
+        print(f"\n{'variant':8s} {'n':>2s} {'mean':>8s} {'sd':>6s} {'vs all_on':>10s}  "
+              f"{'all deliv':>9s}  runs")
+        for name, (msgs, ok, failed) in summary.items():
+            mean = statistics.mean(msgs) if msgs else float("nan")
+            sd = statistics.stdev(msgs) if len(msgs) > 1 else 0.0
+            pct = 100 * (mean - base) / base
+            w.writerow([name, len(msgs), f"{mean:.1f}", f"{sd:.1f}",
+                        min(msgs, default=""), max(msgs, default=""),
+                        f"{pct:+.1f}", ok, failed])
+            print(f"{name:8s} {len(msgs):2d} {mean:8.1f} {sd:6.1f} {pct:+9.1f}%  "
+                  f"{ok:>4d}/{len(msgs):<4d}  {msgs}")
+    print(f"\n-> {csv_path}\n-> {sum_path}")
 
 
 if __name__ == "__main__":

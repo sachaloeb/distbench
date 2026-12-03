@@ -20,6 +20,9 @@ import pytest
 # ---------------------------------------------------------------------------
 
 CONFIGS_DIR = Path(__file__).resolve().parent.parent / "configs"
+DISTBENCH_BIN = (
+    CONFIGS_DIR.parent / ".venv" / ("Scripts" if sys.platform == "win32" else "bin") / "distbench"
+)
 
 
 def run_scenario(config_name: str, timeout: int = 15, runs: int = 1) -> list[dict]:
@@ -31,7 +34,7 @@ def run_scenario(config_name: str, timeout: int = 15, runs: int = 1) -> list[dic
     for _ in range(runs):
         result = subprocess.run(
             [
-                str(CONFIGS_DIR.parent / ".venv" / "bin" / "distbench"),
+                str(DISTBENCH_BIN),
                 "-c", f"configs/{config_name}.yaml",
                 "-a", "dolev",
                 "-t", str(timeout),
@@ -72,6 +75,12 @@ def get_deliveries(report: dict) -> list[str]:
         return eval(raw)  # noqa: S307
     except Exception:
         return []
+
+
+def get_delivered_contents(report: dict) -> set[tuple[str, int, str]]:
+    """Delivered (sender, msg_id, content) triples. Fails loudly if the field is missing."""
+    raw = report["details"]["delivered_contents"]
+    return {tuple(t) for t in eval(raw)}  # noqa: S307
 
 
 # ---------------------------------------------------------------------------
@@ -223,18 +232,133 @@ class TestDisjointPaths:
 # Unit tests for validation logic
 # ---------------------------------------------------------------------------
 
+class RecordingPeer:
+    """Fake peer that records every DolevMessage sent to it."""
+
+    def __init__(self) -> None:
+        self.received: list = []
+
+    async def dolev_message(self, msg) -> None:
+        self.received.append(msg)
+
+
+def make_node(node_id: str = "node5", neighbours=("node0", "node4", "node6"), **config):
+    """A real Dolev instance outside the framework, with recording peers and no send delay."""
+    from distbench.algorithms.dolev import Dolev
+
+    peers = {n: RecordingPeer() for n in neighbours}
+    node = Dolev({"f": 1, "delay_min": 0.0, "delay_max": 0.0, **config}, peers)
+    node._set_node_id(node_id)
+    node._set_total_nodes(10)
+    node._init_md_flags()
+    return node, peers
+
+
+def receive(node, src: str, sender: str, path: list[str], content: str = "m", msg_id: int = 0):
+    """Deliver one message to node's handler and let any relay tasks finish."""
+    from distbench.algorithms.dolev import DolevMessage
+
+    msg = DolevMessage(sender=sender, msg_id=msg_id, content=content, path=path, broadcast_time=0.0)
+
+    async def go():
+        await node.dolev_message(src, msg)
+        for _ in range(5):  # relays are scheduled with create_task
+            await asyncio.sleep(0)
+
+    asyncio.run(go())
+
+
+def assert_dropped(node, peers) -> None:
+    assert not any(node._paths.values()), f"path was stored: {dict(node._paths)}"
+    assert not node._delivered
+    assert all(not p.received for p in peers.values()), "dropped message was relayed"
+
+
 class TestValidation:
-    """Test path validation rules in dolev_message handler."""
+    """Path validation rules in the dolev_message handler (receiver is node5)."""
+
+    def test_valid_path_accepted(self):
+        """Control: a well-formed path is stored and relayed, so the drop tests are meaningful."""
+        node, peers = make_node()
+        receive(node, src="node4", sender="node0", path=["node0", "node3"])
+        assert node._paths[("node0", 0, "m")] == {("node0", "node3", "node4")}
+        assert peers["node6"].received and not peers["node4"].received
 
     def test_sender_is_self_dropped(self):
-        """P6: message claiming sender is the receiver itself should be dropped."""
-        # This is tested via scenario — a node never delivers a message
-        # where sender == self.id (unless it broadcast it).
-        pass  # Covered by integration tests
+        """A message claiming the receiver itself as sender is dropped."""
+        node, peers = make_node()
+        receive(node, src="node4", sender="node5", path=["node5", "node3"])
+        assert_dropped(node, peers)
 
     def test_path_containing_self_dropped(self):
-        """P6: path containing the receiver's own id is dropped."""
-        pass  # Covered by integration tests
+        """A path that already contains the receiver is dropped."""
+        node, peers = make_node()
+        receive(node, src="node4", sender="node0", path=["node0", "node5", "node3"])
+        assert_dropped(node, peers)
+
+    def test_cyclic_path_dropped(self):
+        """A path that visits a node twice is dropped."""
+        node, peers = make_node()
+        receive(node, src="node4", sender="node0", path=["node0", "node3", "node2", "node3"])
+        assert_dropped(node, peers)
+
+    def test_cycle_through_link_sender_dropped(self):
+        """The link sender already appears in the claimed path (cycle closed by src)."""
+        node, peers = make_node()
+        receive(node, src="node4", sender="node0", path=["node0", "node4", "node3"])
+        assert_dropped(node, peers)
+
+    def test_bad_origin_dropped(self):
+        """A non-empty path must start at the claimed sender."""
+        node, peers = make_node()
+        receive(node, src="node4", sender="node0", path=["node7", "node3"])
+        assert_dropped(node, peers)
+
+    def test_forged_content_not_combined(self):
+        """Forged FAKE via Byzantine node8 plus REAL via one honest path: neither delivers.
+
+        Paths are keyed by content, so the FAKE path (node0, node8) cannot be
+        combined with the REAL path (node0, node4) into f+1 = 2 disjoint paths.
+        """
+        node, _ = make_node(neighbours=("node0", "node4", "node8"))
+        receive(node, src="node4", sender="node0", path=["node0"], content="REAL")
+        receive(node, src="node8", sender="node0", path=["node0"], content="FAKE")
+        assert not node._delivered
+        # A second honest REAL path completes delivery of REAL only.
+        receive(node, src="node0", sender="node0", path=[], content="REAL")
+        assert node._delivered == {("node0", 0, "REAL")}
+
+
+class TestMD4PaperVersion:
+    """MD.4 as in Bonomi et al.: after an empty-path notice from neighbour q,
+    paths through q are ignored even BEFORE this node has delivered."""
+
+    KEY = ("node0", 0, "m")
+    NEIGHBOURS = ("node4", "node6", "node7")  # source node0 is not a neighbour
+
+    def test_notice_counts_as_path_and_blocks_paths_through_q(self):
+        node, _ = make_node(neighbours=self.NEIGHBOURS, optimized=True)
+        receive(node, src="node4", sender="node0", path=[])  # node4 delivered
+        assert node._paths[self.KEY] == {("node0", "node4")}
+        assert not node._delivered
+
+        # Path through node4 arriving via node6, before our own delivery: ignored.
+        receive(node, src="node6", sender="node0", path=["node0", "node4"])
+        assert ("node0", "node4", "node6") not in node._paths[self.KEY]
+        assert not node._delivered
+
+        # A path disjoint from node4 completes f+1 = 2 together with the notice.
+        receive(node, src="node6", sender="node0", path=["node0", "node3"])
+        assert self.KEY in node._delivered
+
+    def test_md4_off_keeps_paths_through_q(self):
+        """Control: with MD.4 off (others on), the same path is stored."""
+        node, _ = make_node(
+            neighbours=self.NEIGHBOURS, md1=True, md2=True, md3=True, md4=False, md5=True
+        )
+        receive(node, src="node4", sender="node0", path=[])
+        receive(node, src="node6", sender="node0", path=["node0", "node4"])
+        assert ("node0", "node4", "node6") in node._paths[self.KEY]
 
 
 # ---------------------------------------------------------------------------
@@ -290,20 +414,26 @@ class TestScenarioIntegrity:
                 assert count == 0, f"{node_id} delivered {count} in integrity test"
 
     def test_strong_integrity(self):
-        """Strong: node0 broadcasts REAL, node8 forges FAKE with same sender/msg_id."""
-        runs = run_scenario("dolev_integrity_strong", runs=SCENARIO_RUNS)
+        """Strong: node0 broadcasts REAL, node8 impersonates node0 with msg_id 0."""
+        self._assert_only_real("dolev_integrity_strong")
+
+    @pytest.mark.parametrize("config", ["dolev_forged_path", "dolev_forged_path_optimized"])
+    def test_forged_path(self, config):
+        """node8 forges FAKE with node0's sender/msg_id and path [node0]."""
+        self._assert_only_real(config)
+
+    @staticmethod
+    def _assert_only_real(config: str) -> None:
+        runs = run_scenario(config, runs=SCENARIO_RUNS)
         for run_reports in runs:
+            assert len(run_reports) == 10, f"expected 10 reports, got {len(run_reports)}"
             for node_id, report in run_reports.items():
-                if report.get("details", {}).get("byzantine") == "True":
+                if report["details"]["byzantine"] == "True":
                     continue
-                deliveries = get_deliveries(report)
-                # No node should deliver FAKE
-                for d in deliveries:
-                    assert "FAKE" not in str(d), f"{node_id} delivered FAKE"
-                # Correct nodes (except node0 who broadcasts) should deliver REAL
-                if node_id != "node0":
-                    count = get_delivered_count(report)
-                    assert count == 1, f"{node_id} delivered {count}, expected 1 (REAL)"
+                delivered = get_delivered_contents(report)
+                assert delivered == {("node0", 0, "REAL")}, (
+                    f"{node_id} delivered {delivered}, expected only REAL"
+                )
 
 
 class TestScenarioNoTotality:
