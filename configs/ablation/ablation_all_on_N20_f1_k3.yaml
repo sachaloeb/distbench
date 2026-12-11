@@ -1,0 +1,381 @@
+node0:
+  f: 1
+  optimized: false
+  broadcaster: true
+  messages:
+  - sweep_msg
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node1
+  - node10
+  - node19
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node1:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node0
+  - node2
+  - node11
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node2:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node1
+  - node3
+  - node12
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node3:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node2
+  - node4
+  - node13
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node4:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node3
+  - node5
+  - node14
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node5:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node4
+  - node6
+  - node15
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node6:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node5
+  - node7
+  - node16
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node7:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node6
+  - node8
+  - node17
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node8:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node7
+  - node9
+  - node18
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node9:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node8
+  - node10
+  - node19
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node10:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node0
+  - node9
+  - node11
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node11:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node1
+  - node10
+  - node12
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node12:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node2
+  - node11
+  - node13
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node13:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node3
+  - node12
+  - node14
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node14:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node4
+  - node13
+  - node15
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node15:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node5
+  - node14
+  - node16
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node16:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node6
+  - node15
+  - node17
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node17:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node7
+  - node16
+  - node18
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node18:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node8
+  - node17
+  - node19
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
+node19:
+  f: 1
+  optimized: false
+  broadcaster: false
+  messages: []
+  byzantine: false
+  byzantine_mode: passive
+  byzantine_target: ''
+  delay_min: 0.0
+  delay_max: 0.3
+  neighbours:
+  - node0
+  - node9
+  - node18
+  md1: true
+  md2: true
+  md3: true
+  md4: true
+  md5: true
