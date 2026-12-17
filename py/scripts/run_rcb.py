@@ -27,9 +27,11 @@ OUT_DIR = PY_DIR / "results" / "rcb"
 ALGO = "Reliable_Causal_Broadcast.Bracha"
 
 
-def run_once(config: str, timeout: int, log_path: Path) -> dict:
+def run_once(config: str, timeout: int, log_path: Path,
+             config_path: Path | None = None) -> dict:
     result = subprocess.run(
-        [str(DISTBENCH), "-c", f"configs/rcb/{config}.yaml", "-a", ALGO, "-t", str(timeout), "-v"],
+        [str(DISTBENCH), "-c", str(config_path or f"configs/rcb/{config}.yaml"), "-a", ALGO,
+         "-t", str(timeout), "-v"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         cwd=str(PY_DIR), timeout=timeout + 60,

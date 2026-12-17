@@ -86,6 +86,13 @@ def scenarios() -> dict[str, dict]:
     s["rcb_byz_equivocate"] = make(nodes=eq)
     s["rcb_byz_equivocate_opt"] = make(opts=VARIANTS["all_opt"], nodes=eq)
 
+    # Stronger equivocation: 5-connected, so both payloads can be Dolev-delivered (2 and 3
+    # disjoint paths), and the source also votes for both.  Uses Dolev's MD.1-MD.5 because
+    # plain Dolev floods too many messages at k=5.
+    vote = {0: {**eq[0], "byzantine_mode": "equivocate_vote"}}
+    s["rcb_byz_equivocate_vote"] = make(k=5, opts={"dolev_optimized": True}, nodes=vote)
+    s["rcb_byz_equivocate_vote_opt"] = make(k=5, opts=VARIANTS["all_opt"], nodes=vote)
+
     # Forgery: Byzantine nodes try to get FAKE delivered as node1's broadcast 0.
     real = {1: {"broadcaster": True, "messages": ["REAL from node1"]}}
     forger = {"byzantine": True, "byzantine_mode": "forge", "byzantine_target": "node1",

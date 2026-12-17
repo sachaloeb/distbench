@@ -11,12 +11,10 @@ WORKDIR /app
 COPY pyproject.toml README.md* ./
 
 COPY distbench ./distbench
-COPY algorithms ./algorithms
 
 RUN pip install --no-cache-dir -e .
 
 COPY distbench ./distbench
-COPY algorithms ./algorithms
 
 RUN chown -R distbench:distbench /app
 

@@ -1121,6 +1121,7 @@ class Bracha(Algorithm):
     #   passive     sends and relays nothing
     #   partial     as source, sends its SEND to only `byzantine_reach` neighbours
     #   equivocate  as source, one payload to half its neighbours, another to the rest
+    #   equivocate_vote  equivocate, and also ECHO and READY both payloads
     #   forge       tries to get `byzantine_content` delivered as broadcast
     #               `byzantine_bid` of `byzantine_target`
 
@@ -1139,12 +1140,16 @@ class Bracha(Algorithm):
             logger.warning(f"[BYZANTINE] SEND '{content}' to only {targets}")
             await self._byz_send(BrachaSend(me, 0, content, now), targets)
 
-        elif mode == "equivocate":
+        elif mode in ("equivocate", "equivocate_vote"):
             half = max(1, len(nbrs) // 2)
             other = content + " (EQUIVOCATED)"
             logger.warning(f"[BYZANTINE] '{content}' to {nbrs[:half]}, '{other}' to {nbrs[half:]}")
             await self._byz_send(BrachaSend(me, 0, content, now), nbrs[:half])
             await self._byz_send(BrachaSend(me, 0, other, now), nbrs[half:])
+            if mode == "equivocate_vote":
+                for p in (content, other):
+                    await self.dolev.broadcast(BrachaEcho(me, 0, p, now))
+                    await self.dolev.broadcast(BrachaReady(me, 0, p, now))
 
         elif mode == "forge" and self.byzantine_target:
             t, bid, fake = self.byzantine_target, self.byzantine_bid, self.byzantine_content
@@ -1192,6 +1197,8 @@ class Bracha(Algorithm):
                 key=lambda t: (node_sort_key(t[0]), t[1]),
             )),
             "delivery_order": str([f"{s}:{b}" for s, b, _ in self._delivery_order]),
+            "echo_votes": str({f"{s}:{b}:{p}": sorted(v, key=node_sort_key)
+                               for (s, b, p), v in self._echos.items() if v}),
             "messages_sent": str(self.dolev.messages_sent + self._single_hop_sent),
             "sent_by_type": str(dict(by_type)),
             "avg_latency_s": f"{(sum(lat) / len(lat)) if lat else 0.0:.6f}",
