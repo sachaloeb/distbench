@@ -84,10 +84,10 @@ class DolevMessage:
     sequence of intermediate nodes through which it passed.
     """
 
-    sender: str           # original source node ID (the broadcaster)
-    msg_id: int           # sequence number at the sender (unique per sender)
-    content: str          # message payload (part of the message identity)
-    path: list[str]       # nodes that relayed this message, NOT including current receiver
+    sender: str  # original source node ID (the broadcaster)
+    msg_id: int  # sequence number at the sender (unique per sender)
+    content: str  # message payload (part of the message identity)
+    path: list[str]  # nodes that relayed this message, NOT including current receiver
     broadcast_time: float  # physical-clock timestamp set by the source (metrics only)
 
 
@@ -107,11 +107,11 @@ class Dolev(Algorithm):
     """
 
     # --- Configuration fields ---
-    f: int = config_field(default=1)                           # max Byzantine faults
-    broadcaster: bool = config_field(default=False)            # this node initiates a broadcast
-    messages: list[str] = config_field(default_factory=list)   # messages to broadcast
-    optimized: bool = config_field(default=False)              # enable all MD.1-MD.5
-    byzantine: bool = config_field(default=False)              # this node is Byzantine
+    f: int = config_field(default=1)  # max Byzantine faults
+    broadcaster: bool = config_field(default=False)  # this node initiates a broadcast
+    messages: list[str] = config_field(default_factory=list)  # messages to broadcast
+    optimized: bool = config_field(default=False)  # enable all MD.1-MD.5
+    byzantine: bool = config_field(default=False)  # this node is Byzantine
     # byzantine_mode: "passive" | "impersonate" | "partial"
     #   passive:     drop all received messages silently (models a crash-like node)
     #   impersonate: send a fake message claiming to be another node (tests RC-Integrity)
@@ -120,11 +120,11 @@ class Dolev(Algorithm):
     #                msg_id as a real broadcast by `byzantine_target`, with the
     #                forged path [target] (tests strong RC-Integrity)
     byzantine_mode: str = config_field(default="passive")
-    byzantine_target: str = config_field(default="")          # node to impersonate
-    byzantine_msg_id: int = config_field(default=0)           # forge_path: msg_id to forge
-    byzantine_content: str = config_field(default="FAKE")     # forge_path: forged content
-    delay_min: float = config_field(default=0.0)              # min send delay (seconds)
-    delay_max: float = config_field(default=0.5)              # max send delay (seconds)
+    byzantine_target: str = config_field(default="")  # node to impersonate
+    byzantine_msg_id: int = config_field(default=0)  # forge_path: msg_id to forge
+    byzantine_content: str = config_field(default="FAKE")  # forge_path: forged content
+    delay_min: float = config_field(default=0.0)  # min send delay (seconds)
+    delay_max: float = config_field(default=0.5)  # max send delay (seconds)
     # Per-modification flags (default to the value of `optimized`).
     # Setting them individually enables ablation studies.
     md1: bool = config_field(default=False)
@@ -144,12 +144,12 @@ class Dolev(Algorithm):
         self._paths: dict[MsgKey, set[tuple[str, ...]]] = defaultdict(set)
 
         # Timing for latency measurement
-        self._broadcast_time: dict[MsgKey, float] = {}   # from DolevMessage.broadcast_time
+        self._broadcast_time: dict[MsgKey, float] = {}  # from DolevMessage.broadcast_time
         self._delivery_time: dict[MsgKey, float] = {}
 
         # Optimisation state (Part B)
         self._delivered_neighbors: dict[MsgKey, set[str]] = defaultdict(set)  # MD.3/4
-        self._empty_path_sent: set[MsgKey] = set()                            # MD.5
+        self._empty_path_sent: set[MsgKey] = set()  # MD.5
 
         # Metrics
         self._messages_sent: int = 0
@@ -207,8 +207,7 @@ class Dolev(Algorithm):
 
     async def on_exit(self) -> None:
         logger.info(
-            f"Dolev RC exit | delivered={len(self._delivered)} "
-            f"messages_sent={self._messages_sent}"
+            f"Dolev RC exit | delivered={len(self._delivered)} messages_sent={self._messages_sent}"
         )
 
     async def report(self) -> dict[str, str]:
@@ -302,7 +301,9 @@ class Dolev(Algorithm):
             if not self.messages:
                 return
             content = self.messages[0]
-            reach = self.byzantine_reach if self.byzantine_reach > 0 else max(1, len(self.peers) // 2)
+            reach = (
+                self.byzantine_reach if self.byzantine_reach > 0 else max(1, len(self.peers) // 2)
+            )
             # Deterministic: sort peers by id string so the test is reproducible.
             sorted_peers = sorted(self.peers.items(), key=lambda x: str(x[0]))
             partial = sorted_peers[:reach]
@@ -312,13 +313,15 @@ class Dolev(Algorithm):
             )
             for peer_id, peer in partial:
                 try:
-                    await peer.dolev_message(DolevMessage(
-                        sender=str(self.id),
-                        msg_id=0,
-                        content=content,
-                        path=[],
-                        broadcast_time=time.time(),
-                    ))
+                    await peer.dolev_message(
+                        DolevMessage(
+                            sender=str(self.id),
+                            msg_id=0,
+                            content=content,
+                            path=[],
+                            broadcast_time=time.time(),
+                        )
+                    )
                 except Exception as e:
                     logger.error(f"[BYZANTINE] Send error to {peer_id}: {e}")
 
@@ -343,13 +346,19 @@ class Dolev(Algorithm):
         )
 
         for peer_id, peer in self.peers.items():
-            asyncio.create_task(self._send_delayed(peer_id, peer, DolevMessage(
-                sender=str(self.id),
-                msg_id=msg_id,
-                content=content,
-                path=[],
-                broadcast_time=now,
-            )))
+            asyncio.create_task(
+                self._send_delayed(
+                    peer_id,
+                    peer,
+                    DolevMessage(
+                        sender=str(self.id),
+                        msg_id=msg_id,
+                        content=content,
+                        path=[],
+                        broadcast_time=now,
+                    ),
+                )
+            )
 
     # -------------------------------------------------------------------------
     # Sending helpers
@@ -380,13 +389,19 @@ class Dolev(Algorithm):
         sender, msg_id, content = key
         for peer_id, peer in self.peers.items():
             if str(peer_id) not in exclude:
-                asyncio.create_task(self._send_delayed(peer_id, peer, DolevMessage(
-                    sender=sender,
-                    msg_id=msg_id,
-                    content=content,
-                    path=list(full_path),
-                    broadcast_time=msg.broadcast_time,
-                )))
+                asyncio.create_task(
+                    self._send_delayed(
+                        peer_id,
+                        peer,
+                        DolevMessage(
+                            sender=sender,
+                            msg_id=msg_id,
+                            content=content,
+                            path=list(full_path),
+                            broadcast_time=msg.broadcast_time,
+                        ),
+                    )
+                )
 
     def _relay_empty(
         self,
@@ -403,13 +418,19 @@ class Dolev(Algorithm):
         sender, msg_id, _content = key
         for peer_id, peer in self.peers.items():
             if str(peer_id) not in exclude:
-                asyncio.create_task(self._send_delayed(peer_id, peer, DolevMessage(
-                    sender=sender,
-                    msg_id=msg_id,
-                    content=content,
-                    path=[],
-                    broadcast_time=broadcast_time,
-                )))
+                asyncio.create_task(
+                    self._send_delayed(
+                        peer_id,
+                        peer,
+                        DolevMessage(
+                            sender=sender,
+                            msg_id=msg_id,
+                            content=content,
+                            path=[],
+                            broadcast_time=broadcast_time,
+                        ),
+                    )
+                )
 
     # -------------------------------------------------------------------------
     # Message handler
@@ -481,9 +502,7 @@ class Dolev(Algorithm):
         self._delivered_neighbors[key].add(str(src))
         # Paper: the empty-path message carries the content, so it counts as
         # receiving the content via src. Store it as the path (sender, src).
-        await self._handle_relay_message(
-            src, msg, key, (msg.sender, str(src)), is_notice=True
-        )
+        await self._handle_relay_message(src, msg, key, (msg.sender, str(src)), is_notice=True)
 
         # Record broadcast_time if we haven't seen it yet (from the notification).
         if key not in self._broadcast_time:
@@ -492,7 +511,9 @@ class Dolev(Algorithm):
         # If we have already delivered and not yet sent empty path, do it now (MD.5 guard).
         if key in self._delivered and key not in self._empty_path_sent:
             self._relay_empty(
-                key, msg.content, msg.broadcast_time,
+                key,
+                msg.content,
+                msg.broadcast_time,
                 exclude=self._delivered_neighbors[key],
             )
 
@@ -518,7 +539,9 @@ class Dolev(Algorithm):
         if self._use_md4 and not is_notice:
             path_nodes = set(full_path)
             if path_nodes & self._delivered_neighbors[key]:
-                logger.debug(f"MD.4 drop (post-delivery): path {full_path} through delivered neighbours")
+                logger.debug(
+                    f"MD.4 drop (post-delivery): path {full_path} through delivered neighbours"
+                )
                 return
 
         # Deduplicate: only process each path once.
@@ -545,7 +568,9 @@ class Dolev(Algorithm):
             # Already delivered; in the optimised version, trigger MD.2 relay if needed.
             if self._use_md2 and key not in self._empty_path_sent:
                 self._relay_empty(
-                    key, msg.content, msg.broadcast_time,
+                    key,
+                    msg.content,
+                    msg.broadcast_time,
                     exclude=self._delivered_neighbors[key],
                 )
             return
@@ -650,9 +675,7 @@ class Dolev(Algorithm):
                 continue
             # Try selecting this path.
             new_used = used | nodes
-            if self._backtrack_disjoint(
-                intermediates, candidates[i + 1:], new_used, need - 1
-            ):
+            if self._backtrack_disjoint(intermediates, candidates[i + 1 :], new_used, need - 1):
                 return True
 
         return False
@@ -661,9 +684,7 @@ class Dolev(Algorithm):
     # Logging helper
     # -------------------------------------------------------------------------
 
-    def _log_delivery(
-        self, key: MsgKey, content: str, reason: str = ""
-    ) -> None:
+    def _log_delivery(self, key: MsgKey, content: str, reason: str = "") -> None:
         sender, msg_id, _content = key
         bt = self._broadcast_time.get(key)
         dt = self._delivery_time.get(key)
@@ -674,6 +695,7 @@ class Dolev(Algorithm):
             f"reason={reason} paths_stored={len(self._paths[key])} "
             f"latency={latency_s:.4f}s"
         )
+
 
 # END VERBATIM dolev.py
 
@@ -715,8 +737,8 @@ class DolevLayer(Dolev):
     async def broadcast(self, msg: bytes) -> None:
         """Dolev-broadcast an upper-layer message; it is also delivered locally."""
         content = _to_content(msg)
-        await self._broadcast(content)                    # unchanged Dolev broadcast
-        await self._deliver_up(str(self.id), content)     # local delivery to Bracha
+        await self._broadcast(content)  # unchanged Dolev broadcast
+        await self._deliver_up(str(self.id), content)  # local delivery to Bracha
 
     # --- EXTENSION 2: hand every Dolev delivery to the parent --------------------
 
@@ -741,7 +763,7 @@ class DolevLayer(Dolev):
 
     async def _send_delayed(self, peer_id: PeerId, peer: Peer, msg: DolevMessage) -> None:
         before = self._messages_sent
-        await super()._send_delayed(peer_id, peer, msg)   # unchanged Dolev send
+        await super()._send_delayed(peer_id, peer, msg)  # unchanged Dolev send
         if self._messages_sent > before:
             self.sent_by_type[self._type_of(msg.content)] += 1
 
@@ -773,10 +795,19 @@ class DolevLayer(Dolev):
         self._msg_counter += 1
         for peer_id, peer in self.peers.items():
             if targets is None or str(peer_id) in targets:
-                asyncio.create_task(self._send_delayed(peer_id, peer, DolevMessage(
-                    sender=origin, msg_id=msg_id, content=content, path=[],
-                    broadcast_time=time.time(),
-                )))
+                asyncio.create_task(
+                    self._send_delayed(
+                        peer_id,
+                        peer,
+                        DolevMessage(
+                            sender=origin,
+                            msg_id=msg_id,
+                            content=content,
+                            path=[],
+                            broadcast_time=time.time(),
+                        ),
+                    )
+                )
 
 
 # =============================================================================
@@ -786,8 +817,8 @@ class DolevLayer(Dolev):
 
 @message
 class BrachaSend:
-    source: str            # process that BRB-broadcast the payload
-    bid: int               # broadcast id at the source
+    source: str  # process that BRB-broadcast the payload
+    bid: int  # broadcast id at the source
     payload: str
     broadcast_time: float  # set by the source; latency metrics only
 
@@ -809,8 +840,8 @@ class BrachaReady:
 
 
 BrachaMsg = BrachaSend | BrachaEcho | BrachaReady
-InstKey = tuple[str, int]        # (source, bid): one broadcast instance
-ValKey = tuple[str, int, str]    # (source, bid, payload): one candidate value
+InstKey = tuple[str, int]  # (source, bid): one broadcast instance
+ValKey = tuple[str, int, str]  # (source, bid, payload): one candidate value
 
 
 @distbench
@@ -822,20 +853,20 @@ class Bracha(Algorithm):
     broadcaster: bool = config_field(default=False)
     messages: list[str] = config_field(default_factory=list)
     broadcast_interval: float = config_field(default=0.05)  # seconds between own broadcasts
-    delay_min: float = config_field(default=0.0)            # random send delay (seconds)
+    delay_min: float = config_field(default=0.0)  # random send delay (seconds)
     delay_max: float = config_field(default=0.1)
 
     # --- Part B configuration (all off = plain Algorithm 1) ---
     echo_amplification: bool = config_field(default=False)
-    single_hop_send: bool = config_field(default=False)     # MBD.2
-    mbd11: bool = config_field(default=False)               # MBD.11
-    dolev_optimized: bool = config_field(default=False)     # Dolev MD.1-MD.5
+    single_hop_send: bool = config_field(default=False)  # MBD.2
+    mbd11: bool = config_field(default=False)  # MBD.11
+    dolev_optimized: bool = config_field(default=False)  # Dolev MD.1-MD.5
 
     # --- Byzantine behaviour (testing; see section 3) ---
     byzantine: bool = config_field(default=False)
     byzantine_mode: str = config_field(default="passive")
-    byzantine_reach: int = config_field(default=0)          # partial: 0 = half the neighbours
-    byzantine_target: str = config_field(default="")        # forge: impersonated source
+    byzantine_reach: int = config_field(default=0)  # partial: 0 = half the neighbours
+    byzantine_target: str = config_field(default="")  # forge: impersonated source
     byzantine_bid: int = config_field(default=0)
     byzantine_content: str = config_field(default="FAKE")
 
@@ -861,6 +892,8 @@ class Bracha(Algorithm):
         self._role_cache: dict[tuple[str, int], set[str]] = {}
         self._tasks: set[asyncio.Task] = set()
         self._single_hop_sent = 0
+        # [Part C] Ordered queue for upward delivery to CausalBroadcast parent
+        self._brb_up_queue: asyncio.Queue[tuple[str, str]] = asyncio.Queue()
 
     # ------------------------------------------------------------------ lifecycle
 
@@ -874,7 +907,7 @@ class Bracha(Algorithm):
         d.f, d.delay_min, d.delay_max = self.f, self.delay_min, self.delay_max
         d.optimized = d.optimized or self.dolev_optimized
         await d.on_start()
-        d.byzantine = self.byzantine          # a Byzantine node relays nothing
+        d.byzantine = self.byzantine  # a Byzantine node relays nothing
 
         self._all_ids = sorted({str(n) for n in self.nodes} | {str(self.id)}, key=node_sort_key)
         if self.N <= 3 * self.f:
@@ -886,6 +919,9 @@ class Bracha(Algorithm):
             f"byzantine={self.byzantine} broadcaster={self.broadcaster}"
         )
 
+        # [Part C] Start consumer for ordered upward delivery to parent
+        self._up_consumer_task = asyncio.create_task(self._brb_up_consumer())
+
         if self.byzantine:
             await self._run_byzantine()
         elif self.broadcaster:
@@ -894,6 +930,9 @@ class Bracha(Algorithm):
                 await asyncio.sleep(self.broadcast_interval)
 
     async def on_exit(self) -> None:
+        # [Part C] Cancel upward delivery consumer
+        if hasattr(self, "_up_consumer_task"):
+            self._up_consumer_task.cancel()
         logger.info(f"Bracha exit | delivered={len(self._delivered)}")
 
     # ------------------------------------------------ Algorithm 1, lines 11-12
@@ -908,10 +947,10 @@ class Bracha(Algorithm):
         msg = BrachaSend(me, bid, content, now)
         logger.info(f"BRB-Broadcast | source={me} bid={bid} payload='{content}'")
 
-        if self.single_hop_send:                   # [Part B - MBD.2]
+        if self.single_hop_send:  # [Part B - MBD.2]
             await self._single_hop_send(msg)
         else:
-            await self.dolev.broadcast(msg)        # reaches everyone, incl. ourselves
+            await self.dolev.broadcast(msg)  # reaches everyone, incl. ourselves
 
     # -------------------------------------- <al, Deliver | p, ...> from Dolev
 
@@ -931,12 +970,12 @@ class Bracha(Algorithm):
         """Lines 14-16 (condition checked in _evaluate)."""
         if self.byzantine:
             return
-        if p != msg.source:   # only the source itself may send its SEND
+        if p != msg.source:  # only the source itself may send its SEND
             logger.warning(f"Drop SEND claiming source={msg.source} but sent by {p}")
             return
         key = self._on_message(msg)
         self._send_received.add(key)
-        self._part_b_on_receive("SEND", p, key)    # [Part B]
+        self._part_b_on_receive("SEND", p, key)  # [Part B]
         await self._evaluate(key)
 
     async def _on_echo(self, p: str, msg: BrachaEcho) -> None:
@@ -945,7 +984,7 @@ class Bracha(Algorithm):
             return
         key = self._on_message(msg)
         self._echos[key].add(p)
-        self._part_b_on_receive("ECHO", p, key)    # [Part B]
+        self._part_b_on_receive("ECHO", p, key)  # [Part B]
         await self._evaluate(key)
 
     async def _on_ready(self, p: str, msg: BrachaReady) -> None:
@@ -954,20 +993,20 @@ class Bracha(Algorithm):
             return
         key = self._on_message(msg)
         self._readys[key].add(p)
-        self._part_b_on_receive("READY", p, key)   # [Part B]
+        self._part_b_on_receive("READY", p, key)  # [Part B]
         await self._evaluate(key)
 
     # ----------------------------------------------- the "upon event" conditions
 
     @property
     def _echo_quorum(self) -> int:
-        return (self.N + self.f + 2) // 2   # ceil((N + f + 1) / 2)
+        return (self.N + self.f + 2) // 2  # ceil((N + f + 1) / 2)
 
     async def _evaluate(self, key: ValKey) -> None:
         source, bid, payload = key
         inst = (source, bid)
         echos, readys = self._echos[key], self._readys[key]
-        if self.mbd11:                                            # [Part B - MBD.11]
+        if self.mbd11:  # [Part B - MBD.11]
             echos, readys = self._mbd11_count_only_roles(source, echos, readys)
         n_echo, n_ready = len(echos), len(readys)
 
@@ -980,7 +1019,7 @@ class Bracha(Algorithm):
         # Lines 32-34: >= 2f+1 READYs -> deliver
         do_deliver = inst not in self._delivered and n_ready >= 2 * self.f + 1
 
-        do_echo, do_ready = self._part_b_rules(key, n_echo, do_echo, do_ready)   # [Part B]
+        do_echo, do_ready = self._part_b_rules(key, n_echo, do_echo, do_ready)  # [Part B]
 
         # Set the flags before any await: our own broadcasts are delivered back
         # to us and re-enter this method, which must see them already set.
@@ -1009,9 +1048,9 @@ class Bracha(Algorithm):
         self._delivery_order.append(key)
         bt = self._bcast_time.get(inst)
         lat = f"{now - bt:.4f}s" if bt is not None else "?"
-        logger.info(
-            f"BRB-Deliver | source={source} bid={bid} payload='{payload}' latency={lat}"
-        )
+        logger.info(f"BRB-Deliver | source={source} bid={bid} payload='{payload}' latency={lat}")
+        # [Part C] Queue for ordered upward delivery to parent
+        self._brb_up_queue.put_nowait((source, payload))
 
     def _on_message(self, msg: BrachaMsg) -> ValKey:
         self._bcast_time.setdefault((msg.source, msg.bid), msg.broadcast_time)
@@ -1075,7 +1114,7 @@ class Bracha(Algorithm):
                 self._tasks.add(task)
                 task.add_done_callback(self._tasks.discard)
         if not self.byzantine:
-            await self._on_send(str(self.id), msg)   # the source processes its own SEND
+            await self._on_send(str(self.id), msg)  # the source processes its own SEND
 
     async def _send_direct(self, peer: Peer, msg: BrachaSend) -> None:
         delay = random.uniform(self.delay_min, self.delay_max)
@@ -1149,8 +1188,11 @@ class Bracha(Algorithm):
         elif mode == "forge" and self.byzantine_target:
             t, bid, fake = self.byzantine_target, self.byzantine_bid, self.byzantine_content
             logger.warning(f"[BYZANTINE] forging '{fake}' as {t}:{bid}")
-            send, echo, ready = (BrachaSend(t, bid, fake, now), BrachaEcho(t, bid, fake, now),
-                                 BrachaReady(t, bid, fake, now))
+            send, echo, ready = (
+                BrachaSend(t, bid, fake, now),
+                BrachaEcho(t, bid, fake, now),
+                BrachaReady(t, bid, fake, now),
+            )
             # Own ECHO and READY for the fake value: they count once, as ours.
             await self.dolev.broadcast(echo)
             await self.dolev.broadcast(ready)
@@ -1187,10 +1229,12 @@ class Bracha(Algorithm):
             "mbd11": str(self.mbd11),
             "dolev_optimized": str(self.dolev_optimized),
             "delivered_count": str(len(self._delivered)),
-            "delivered_contents": str(sorted(
-                ((s, b, p) for (s, b), p in self._delivered.items()),
-                key=lambda t: (node_sort_key(t[0]), t[1]),
-            )),
+            "delivered_contents": str(
+                sorted(
+                    ((s, b, p) for (s, b), p in self._delivered.items()),
+                    key=lambda t: (node_sort_key(t[0]), t[1]),
+                )
+            ),
             "delivery_order": str([f"{s}:{b}" for s, b, _ in self._delivery_order]),
             "messages_sent": str(self.dolev.messages_sent + self._single_hop_sent),
             "sent_by_type": str(dict(by_type)),
@@ -1198,3 +1242,460 @@ class Bracha(Algorithm):
             "max_latency_s": f"{max(lat) if lat else 0.0:.6f}",
             "latencies": str(per_msg),
         }
+
+    # =========================================================================
+    # 5. [Part C] Upward interface for CausalBroadcast parent
+    # =========================================================================
+
+    @interface
+    async def brb_broadcast_bytes(self, msg: bytes) -> None:
+        """BRB-broadcast an upper-layer message encoded as bytes.
+
+        [Part C] The parent (CausalBroadcast) passes a serialized RcoData;
+        it is base64-encoded into the BRB payload string and broadcast via
+        the existing brb_broadcast path.
+        """
+        content = _to_content(msg)
+        await self.brb_broadcast(content)
+
+    async def _brb_up_consumer(self) -> None:
+        """[Part C] Deliver BRB-delivered messages upward to parent in FIFO order.
+
+        Uses a single consumer task over an asyncio.Queue to preserve the
+        exact delivery order that Bracha produced.  When standalone (no
+        parent), self.deliver is a no-op.
+        """
+        while True:
+            try:
+                source, payload = await self._brb_up_queue.get()
+                try:
+                    msg_bytes = _from_content(payload)
+                except Exception:
+                    continue  # standalone mode: payload is plain text, not base64
+                await self.deliver(PeerId(source), msg_bytes)
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.debug(f"[Part C] upward delivery error: {e}")
+
+
+# =============================================================================
+# 3. PART C: Waiting Causal Order Broadcast (Algorithm 2)
+# =============================================================================
+#
+# CausalBroadcast layers on Bracha's BRB using vector clocks to enforce
+# causal delivery order.  Implements the assignment's Algorithm 2
+# (variant of Cachin et al., Algorithm 3.15 "Waiting Causal Broadcast").
+#
+# Core logic is in CausalBuffer (framework-free, unit-testable).
+
+
+@message
+class RcoData:
+    """DATA message for the causal broadcast layer (Algorithm 2, line 20).
+
+    Carries a vector clock snapshot and the application payload.
+    """
+
+    vc: list[int]  # vector clock at the sender just before increment
+    payload: str  # application-level message content
+    broadcast_time: float  # source wall-clock timestamp (metrics only)
+
+
+class CausalBuffer:
+    """Framework-free causal ordering buffer (Algorithm 2).
+
+    Maintains a vector clock (VC) and a pending set.  Messages are delivered
+    when their attached VC is component-wise <= the local VC.
+
+    IMPORTANT: the delivery condition uses >= (not == for the sender's own
+    entry).  With >= the delivered set is the unique least fixed point of a
+    monotone rule, hence identical at all correct nodes regardless of BRB
+    delivery order.  With == a Byzantine sender's two messages carrying the
+    same VC could be delivered by one correct node and stuck at another,
+    breaking RCO-Agreement.
+    (Cachin et al., §3.9.7, correctness argument for Algorithm 3.15.)
+    """
+
+    def __init__(self, ranks: list[str]) -> None:
+        self.ranks = list(ranks)
+        self._rank_index: dict[str, int] = {nid: i for i, nid in enumerate(self.ranks)}
+        self.N = len(self.ranks)
+        self.vc = [0] * self.N
+        # Pending: (source, vc_msg, payload, brb_deliver_time, broadcast_time)
+        self.pending: list[tuple[str, list[int], str, float, float]] = []
+        # Instrumentation
+        self.held_back_count = 0  # messages not immediately deliverable on arrival
+        self.max_pending = 0
+
+    def rank(self, node_id: str) -> int | None:
+        """Return the rank index for a node id, or None if unknown."""
+        return self._rank_index.get(node_id)
+
+    def snapshot_and_increment(self, self_id: str) -> list[int]:
+        """On rcoBroadcast: snapshot VC (copy), then increment VC[rank(self)].
+
+        Returns the snapshot (attached to the DATA message).
+        Snapshot and increment are synchronous (no yield between them).
+        (Algorithm 2, lines 20-21.)
+        """
+        vc_snapshot = list(self.vc)  # copy — no aliasing
+        self.vc[self._rank_index[self_id]] += 1
+        return vc_snapshot
+
+    @staticmethod
+    def validate_vc(vc: object, expected_len: int) -> bool:
+        """Pure validation of a received VC (same result at every correct node).
+
+        Rejects wrong length, non-int, and negative entries.  Never uses
+        local state so every correct node makes the same accept/drop decision.
+        """
+        if not isinstance(vc, list) or len(vc) != expected_len:
+            return False
+        return all(isinstance(v, int) and v >= 0 for v in vc)
+
+    def add(
+        self,
+        src: str,
+        vc_msg: list[int],
+        payload: str,
+        brb_deliver_time: float,
+        broadcast_time: float,
+    ) -> list[tuple[str, str, list[int], float, float]]:
+        """On rbDeliver from src != self: add to pending and run deliver-pending.
+
+        Returns list of (src, payload, vc_msg, brb_deliver_time, broadcast_time)
+        for messages to RCO-deliver (in order).
+        (Algorithm 2, lines 25-26.)
+        """
+        # Check if immediately deliverable (before adding to pending)
+        would_deliver = all(self.vc[j] >= vc_msg[j] for j in range(self.N))
+        if not would_deliver:
+            self.held_back_count += 1
+
+        self.pending.append((src, vc_msg, payload, brb_deliver_time, broadcast_time))
+        self.max_pending = max(self.max_pending, len(self.pending))
+        return self._deliver_pending()
+
+    def _deliver_pending(self) -> list[tuple[str, str, list[int], float, float]]:
+        """Algorithm 2, lines 11-16: deliver all whose VC is component-wise <= local VC.
+
+        Runs to a fixed point: each delivery increments VC[rank(source)],
+        potentially unlocking further pending messages.
+        """
+        deliverables: list[tuple[str, str, list[int], float, float]] = []
+        changed = True
+        while changed:
+            changed = False
+            for i, (src, vc_msg, payload, brb_t, bcast_t) in enumerate(self.pending):
+                # Algorithm 2, line 13: VC[rank(pj)] >= VCx[rank(pj)] for all pj
+                if all(self.vc[j] >= vc_msg[j] for j in range(self.N)):
+                    self.pending.pop(i)
+                    # Algorithm 2, line 16: VC[rank(sx)] += 1
+                    self.vc[self._rank_index[src]] += 1
+                    deliverables.append((src, payload, vc_msg, brb_t, bcast_t))
+                    changed = True
+                    break  # restart scan from beginning
+        return deliverables
+
+
+@distbench
+class CausalBroadcast(Algorithm):
+    """Waiting Causal Order Broadcast (Algorithm 2 from the assignment).
+
+    Layers on Bracha's BRB.  Uses vector clocks to enforce causal delivery
+    order across all correct processes.
+    (Cachin et al., Algorithm 3.15 "Waiting Causal Broadcast"; assignment Part C.)
+
+    Run:
+        cd py
+        uv run distbench -c configs/rco/rco_base.yaml \\
+            -a Reliable_Causal_Broadcast.CausalBroadcast -t 10 -v
+    """
+
+    # --- Same flat config keys as Bracha (pushed down in on_start) ---
+    f: int = config_field(default=1)
+    broadcaster: bool = config_field(default=False)
+    messages: list[str] = config_field(default_factory=list)
+    broadcast_interval: float = config_field(default=0.05)
+    delay_min: float = config_field(default=0.0)
+    delay_max: float = config_field(default=0.1)
+    echo_amplification: bool = config_field(default=False)
+    single_hop_send: bool = config_field(default=False)
+    mbd11: bool = config_field(default=False)
+    dolev_optimized: bool = config_field(default=False)
+
+    # --- Byzantine ---
+    byzantine: bool = config_field(default=False)
+    byzantine_mode: str = config_field(default="passive")
+    byzantine_reach: int = config_field(default=0)
+    byzantine_target: str = config_field(default="")
+    byzantine_bid: int = config_field(default=0)
+    byzantine_content: str = config_field(default="FAKE")
+
+    # --- Declarative causal triggers ---
+    # List of dicts: {"after_source": "...", "after_payload": "...", "broadcast": "..."}
+    causal_messages: list[dict] = config_field(default_factory=list)
+
+    # --- Child ---
+    brb: Bracha = child_algorithm(Bracha)
+
+    def __init__(self, config: dict[str, Any], peers: dict[PeerId, Any]) -> None:
+        super().__init__()
+        self._buffer: CausalBuffer | None = None
+        self._rco_delivered: list[tuple[str, str]] = []  # (source, payload) in RCO order
+        self._rco_latencies: list[float] = []
+        self._rco_holdback_times: list[float] = []
+        self._pending_triggers: dict[tuple[str, str], str] = {}
+
+    async def on_start(self) -> None:
+        # Push config down to Bracha child
+        brb = self.brb
+        brb.f = self.f
+        brb.delay_min = self.delay_min
+        brb.delay_max = self.delay_max
+        brb.echo_amplification = self.echo_amplification
+        brb.single_hop_send = self.single_hop_send
+        brb.mbd11 = self.mbd11
+        brb.dolev_optimized = self.dolev_optimized
+        brb.broadcast_interval = self.broadcast_interval
+
+        # RCO layer does the broadcasting, not Bracha
+        brb.broadcaster = False
+        brb.messages = []
+
+        # Handle Byzantine modes
+        if self.byzantine and self.byzantine_mode in (
+            "passive",
+            "partial",
+            "equivocate",
+            "forge",
+        ):
+            # Bracha-level Byzantine: forward to brb
+            brb.byzantine = True
+            brb.byzantine_mode = self.byzantine_mode
+            brb.byzantine_reach = self.byzantine_reach
+            brb.byzantine_target = self.byzantine_target
+            brb.byzantine_bid = self.byzantine_bid
+            brb.byzantine_content = self.byzantine_content
+        else:
+            brb.byzantine = False
+
+        await brb.on_start()
+
+        # Build rank order from the FULL id set (same as Bracha's _all_ids)
+        all_ids = sorted(
+            {str(n) for n in self.nodes} | {str(self.id)},
+            key=node_sort_key,
+        )
+        self._buffer = CausalBuffer(all_ids)
+
+        # Register declarative causal triggers
+        for trigger in self.causal_messages:
+            key = (trigger["after_source"], trigger["after_payload"])
+            self._pending_triggers[key] = trigger["broadcast"]
+
+        logger.info(
+            f"RCO starting | N={self.N} f={self.f} byzantine={self.byzantine} "
+            f"broadcaster={self.broadcaster} messages={len(self.messages)} "
+            f"causal_triggers={len(self._pending_triggers)}"
+        )
+
+        if self.byzantine:
+            if self.byzantine_mode not in (
+                "passive",
+                "partial",
+                "equivocate",
+                "forge",
+            ):
+                # RCO-level Byzantine
+                await self._run_rco_byzantine()
+            return
+
+        # Correct broadcaster: send initial messages
+        if self.broadcaster:
+            for content in self.messages:
+                await self._rco_broadcast(content)
+                await asyncio.sleep(self.broadcast_interval)
+
+    async def on_exit(self) -> None:
+        await self.brb.on_exit()
+        logger.info(f"RCO exit | rco_delivered={len(self._rco_delivered)}")
+
+    # ---------------------------------------------------------------- rcoBroadcast
+    # Algorithm 2, lines 18-21
+
+    async def _rco_broadcast(self, payload: str) -> None:
+        """rcoBroadcast(m): self-deliver, snapshot VC, increment, BRB-broadcast."""
+        me = str(self.id)
+        now = time.time()
+
+        # Line 19: trigger rcoDeliver(self, m)
+        self._rco_deliver(me, payload, now)
+
+        # Lines 20-21: snapshot VC (copy, before increment); increment VC[rank(self)]
+        # Snapshot and increment are synchronous — no await between them.
+        vc_snapshot = self._buffer.snapshot_and_increment(me)
+
+        logger.info(f"RCO-Broadcast | source={me} payload='{payload}' VC={vc_snapshot}")
+
+        # Line 20: trigger rbBroadcast([DATA, VC, m])
+        msg = RcoData(vc=vc_snapshot, payload=payload, broadcast_time=now)
+        await self.brb.brb_broadcast_bytes(msg)
+
+    # ---------------------------------------------------------------- rbDeliver
+    # Algorithm 2, lines 23-26
+
+    @handler(from_child="brb")
+    async def on_rco_data_from_brb(self, src: PeerId, msg: RcoData) -> None:
+        """upon rbDeliver(pi, [DATA, VCm, m])."""
+        source = str(src)
+        me = str(self.id)
+        brb_time = time.time()
+
+        # Line 24: if pi != self
+        if source == me:
+            return
+
+        # --- Validate VC (pure function of payload + sender id) ---
+        # Every correct node makes the same decision, so agreement is not broken.
+        if not CausalBuffer.validate_vc(msg.vc, self._buffer.N):
+            logger.warning(
+                f"RCO: dropping malformed VC from {source}: "
+                f"len={len(msg.vc) if isinstance(msg.vc, list) else '?'}"
+            )
+            return
+        if self._buffer.rank(source) is None:
+            logger.warning(f"RCO: dropping message from unknown sender {source}")
+            return
+
+        logger.info(f"BRB-Deliver→RCO | source={source} payload='{msg.payload}' VC={msg.vc}")
+
+        # Lines 25-26: add to pending, deliver-pending
+        deliverables = self._buffer.add(
+            source,
+            msg.vc,
+            msg.payload,
+            brb_time,
+            msg.broadcast_time,
+        )
+
+        if not deliverables:
+            logger.info(
+                f"RCO-Hold | source={source} payload='{msg.payload}' "
+                f"pending={len(self._buffer.pending)} local_VC={self._buffer.vc}"
+            )
+
+        for d_src, d_payload, _d_vc, d_brb_t, d_bcast_t in deliverables:
+            holdback = time.time() - d_brb_t
+            self._rco_holdback_times.append(holdback)
+            self._rco_deliver(d_src, d_payload, d_bcast_t)
+
+            logger.info(
+                f"RCO-Deliver | source={d_src} payload='{d_payload}' "
+                f"VC={self._buffer.vc} holdback={holdback:.4f}s"
+            )
+
+            # Declarative causal triggers: broadcast on delivery
+            trigger_key = (d_src, d_payload)
+            if trigger_key in self._pending_triggers:
+                trigger_payload = self._pending_triggers.pop(trigger_key)
+                logger.info(
+                    f"RCO-Trigger | after ({d_src}, '{d_payload}') -> "
+                    f"broadcasting '{trigger_payload}'"
+                )
+                await self._rco_broadcast(trigger_payload)
+
+    def _rco_deliver(self, source: str, payload: str, broadcast_time: float) -> None:
+        """Record an RCO delivery event (self-delivery or remote)."""
+        now = time.time()
+        self._rco_delivered.append((source, payload))
+        self._rco_latencies.append(now - broadcast_time)
+
+    # ---------------------------------------------------------------- Byzantine RCO
+
+    async def _run_rco_byzantine(self) -> None:
+        """RCO-level Byzantine modes: Bracha behaves correctly, DATA is malicious."""
+        mode = self.byzantine_mode
+        logger.warning(f"[BYZANTINE] RCO mode='{mode}'")
+
+        if mode == "vc_inflate":
+            payload = self.messages[0] if self.messages else "Byzantine inflated"
+            vc = [0] * self._buffer.N
+            vc[0] = 999
+            logger.warning(f"[BYZANTINE] vc_inflate: VC={vc}")
+            await self.brb.brb_broadcast_bytes(
+                RcoData(vc=vc, payload=payload, broadcast_time=time.time())
+            )
+
+        elif mode == "vc_zero":
+            for content in self.messages or ["Byzantine zero-vc"]:
+                vc = [0] * self._buffer.N
+                logger.warning(f"[BYZANTINE] vc_zero: '{content}' VC={vc}")
+                await self.brb.brb_broadcast_bytes(
+                    RcoData(vc=vc, payload=content, broadcast_time=time.time())
+                )
+                await asyncio.sleep(self.broadcast_interval)
+
+        elif mode == "vc_malformed":
+            payload = self.messages[0] if self.messages else "Byzantine malformed"
+            vc_short: list[int] = [0] * max(1, self._buffer.N - 1)
+            logger.warning(f"[BYZANTINE] vc_malformed: wrong-length VC (len={len(vc_short)})")
+            await self.brb.brb_broadcast_bytes(
+                RcoData(vc=vc_short, payload=payload, broadcast_time=time.time())
+            )
+            vc_neg = [0] * self._buffer.N
+            vc_neg[0] = -1
+            logger.warning(f"[BYZANTINE] vc_malformed: negative VC={vc_neg}")
+            await self.brb.brb_broadcast_bytes(
+                RcoData(vc=vc_neg, payload=payload + " (neg)", broadcast_time=time.time())
+            )
+
+        elif mode == "replay":
+            payload = self.messages[0] if self.messages else "Byzantine replay"
+            vc = [0] * self._buffer.N
+            for i in range(3):
+                logger.warning(f"[BYZANTINE] replay #{i}: '{payload}' VC={vc}")
+                await self.brb.brb_broadcast_bytes(
+                    RcoData(vc=vc, payload=payload, broadcast_time=time.time())
+                )
+                await asyncio.sleep(0.05)
+
+        elif mode == "flood":
+            for i in range(20):
+                payload = f"flood-{i}"
+                vc = [0] * self._buffer.N
+                await self.brb.brb_broadcast_bytes(
+                    RcoData(vc=vc, payload=payload, broadcast_time=time.time())
+                )
+                await asyncio.sleep(0.01)
+
+    # ---------------------------------------------------------------- Report
+
+    async def report(self) -> dict[str, str]:
+        """Return all of Bracha's report keys UNCHANGED plus rco_* keys."""
+        brb_report = await self.brb.report()
+        rco = dict(brb_report)
+
+        buf = self._buffer
+        rco["rco_delivered_count"] = str(len(self._rco_delivered))
+        rco["rco_delivery_order"] = str([f"{s}:{p}" for s, p in self._rco_delivered])
+        rco["rco_delivered_set"] = str(sorted(set(self._rco_delivered)))
+        avg_lat = (
+            sum(self._rco_latencies) / len(self._rco_latencies) if self._rco_latencies else 0.0
+        )
+        rco["rco_avg_latency_s"] = f"{avg_lat:.6f}"
+        rco["rco_max_latency_s"] = (
+            f"{max(self._rco_latencies):.6f}" if self._rco_latencies else "0.000000"
+        )
+        rco["rco_held_back"] = str(buf.held_back_count if buf else 0)
+        rco["rco_max_pending"] = str(buf.max_pending if buf else 0)
+        rco["rco_current_pending"] = str(len(buf.pending) if buf else 0)
+        mean_hb = (
+            sum(self._rco_holdback_times) / len(self._rco_holdback_times)
+            if self._rco_holdback_times
+            else 0.0
+        )
+        rco["rco_mean_holdback_s"] = f"{mean_hb:.6f}"
+
+        return rco
